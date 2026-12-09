@@ -28,6 +28,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .edit{display:grid;grid-template-columns:240px 1fr;gap:16px;align-items:start}@media(max-width:640px){.edit{grid-template-columns:1fr}}
 #pe{width:240px;max-width:100%;border-radius:50%;border:3px solid var(--ac);touch-action:none;cursor:grab;background:#dde}
 input[type=range]{width:100%}
+input[readonly]{background:#eef2f5;color:var(--mu);cursor:not-allowed}
+.lockn{font-size:13px;color:var(--mu);margin:10px 0 0}
 #cv{width:100%;height:auto;border-radius:10px;border:1px solid var(--bd)}
 .hide{display:none!important}
 .owner{background:#0b3a4a;color:#dfeaf0;font-size:13px;padding:8px 16px;text-align:center}.owner b{color:#fff}
@@ -41,7 +43,7 @@ footer{max-width:980px;margin:0 auto;padding:8px 16px 32px}
 </style></head><body>
 <div class="demo hide" id="demo">Demo mode – no Google Sheet connected. Try demo@example.com (volunteer + delegate), volunteer@example.com or delegate@example.com.</div>
 <div class="owner">App owner <b>Arumugam Mariappan, VP Technology, PMI Chennai Chapter</b></div>
-<header><h1>Sangamam26 Certificate Studio</h1><p>Made for PMI Chennai Chapter, Sangamam26 · 14 November 2026, Hilton Chennai. Verify your registration, add your photo and get your certificate.</p></header>
+<header><h1>Sangamam26 Certificate Studio</h1><p>Made for PMI Chennai Chapter, Sangamam26 · 14 November 2026, Hilton Chennai. Verify your registration, add a photo if you like, and get your certificate.</p></header>
 <main>
 <section class="card" id="s1">
 <h2>1. Verify</h2>
@@ -69,16 +71,18 @@ footer{max-width:980px;margin:0 auto;padding:8px 16px 32px}
 <div><label>Designation <small>(optional)</small></label><input type="text" id="ds" placeholder="e.g. VP Technology" maxlength="80"></div>
 <div><label>Email ID</label><input type="email" id="em" maxlength="120" autocomplete="email"></div>
 <div><label>Phone number <small>(optional)</small></label><input type="tel" id="ph" maxlength="20" autocomplete="tel"></div>
-<div><label id="pl">Photo</label><input type="file" id="pf" accept="image/*"></div>
+<div><label id="pl">Photo <small>(optional)</small></label><input type="file" id="pf" accept="image/*"></div>
 </div>
+<p class="lockn hide" id="lk">🔒 Name and email are taken from the registration list and can’t be edited. If something looks wrong, please contact the organizing team.</p>
 <div class="edit hide" id="ed" style="margin-top:16px">
 <canvas id="pe" width="480" height="480"></canvas>
 <div><label>Zoom</label><input type="range" id="zm" min="1" max="3" step="0.01" value="1">
 <label>Move left ↔ right</label><input type="range" id="ox" min="-100" max="100" value="0">
 <label>Move up ↕ down</label><input type="range" id="oy" min="-100" max="100" value="0">
-<p class="mu">Tip: you can also drag the photo directly.</p></div></div>
+<p class="mu">Tip: you can also drag the photo directly.</p>
+<button class="sec" id="rp" type="button">Remove photo</button></div></div>
 <p class="note" style="margin-top:16px"><b>Your privacy.</b> The name, email and optional phone number you enter are used only to verify your registration, create your certificate and understand how this app is used for Sangamam26. They are stored in the organisers’ private Google Sheet. Your photo is processed on your own device and is never uploaded or stored anywhere. If you choose “Email me”, the finished certificate is sent only to the email address in the registration list.</p>
-<label class="chk"><input type="checkbox" id="ok"><span>I have read the privacy note and disclaimer below, and I confirm I have the right to use the photo I add.</span></label>
+<label class="chk"><input type="checkbox" id="ok"><span>I have read the privacy note and disclaimer below, and I confirm that I have the right to use any photo I add.</span></label>
 <div class="row" style="margin-top:14px"><button id="gb">Create my certificate</button></div>
 <div class="msg" id="gm"></div>
 </section>
@@ -104,7 +108,7 @@ footer{max-width:980px;margin:0 auto;padding:8px 16px 32px}
 <script>
 /* ================= CONFIGURATION ================= */
 // Paste your Google Apps Script Web App URL here (ends with /exec). Leave empty for demo mode.
-var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxo8MxHZFm2KPVts1i4VXS7VH7_gpmFwE9dFLEN-huBRCdt1t6jrebzMH6HC7lpRT2T/exec";
+var APPS_SCRIPT_URL = "";
 var COMMON = {
   event: "SANGAMAM 2026",
   tag: "THE NEW ART OF DELIVERY",
@@ -119,7 +123,7 @@ var TYPES = {
   volunteer: {
     label: "Volunteer", title: "CERTIFICATE OF APPRECIATION", certify: "This certificate is proudly presented to",
     lines: ["Your vision and dedication have been pivotal to the success of this milestone event!"], pill: "",
-    L: {title:197, pill:0, cert:243, name:277.5, ds:306.5, rule:334, msg:[353]}, photoRequired: true,
+    L: {title:197, pill:0, cert:243, name:277.5, ds:306.5, rule:334, msg:[353]}, photoRequired: false,
     share: "I’m proud to have received my Certificate of Appreciation at PMI Chennai Sangamam 2026 – The New Art of Delivery!"
   },
   delegate: {
@@ -155,7 +159,7 @@ function postJSON(body){
   return fetch(APPS_SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(body), keepalive: JSON.stringify(body).length < 60000}).then(function(r){ return r.json(); });
 }
 function base(ev, extra){
-  return Object.assign({event:ev, type:ctype, session:SID, device:device(), name:$("fn").value.trim(), designation:$("ds").value.trim(),
+  return Object.assign({event:ev, type:ctype, session:SID, device:device(), name:certName(), designation:$("ds").value.trim(),
     email:$("em").value.trim(), phone:$("ph").value.trim(), token:member ? member.token : "", hp:$("hp").value}, extra || {});
 }
 function logEvent(ev){ if (DEMO_MODE) return; try { postJSON(base(ev)).catch(function(){}); } catch(e){} }
@@ -206,9 +210,20 @@ $("q").addEventListener("keydown", function(e){ if(e.key==="Enter") $("vb").clic
 function chooseType(t){
   ctype = t; var T = TYPES[t], role = member.roles[t];
   $("h2b").textContent = "2. Your details – " + T.label + " certificate";
-  $("pl").textContent = T.photoRequired ? "Photo" : "Photo (optional)";
-  $("fn").value = role.name || ""; $("em").value = member.typed || $("em").value;
+  $("pl").innerHTML = T.photoRequired ? "Photo" : "Photo <small>(optional)</small>";
+  // Name and email come from the registration list and are locked so nobody can issue a certificate in another name.
+  var nameLocked = !!(role.name && role.name.trim()), emailLocked = !!role.canEmail;
+  $("fn").value = role.name || ""; $("fn").readOnly = nameLocked;
+  $("em").value = emailLocked ? (member.typed || role.to) : (member.typed || ""); $("em").readOnly = emailLocked;
+  $("lk").classList.toggle("hide", !(nameLocked || emailLocked));
   $("s3").classList.add("hide"); $("s2").classList.remove("hide"); $("s2").scrollIntoView({behavior:"smooth"});
+}
+
+/* ---------- locked name ---------- */
+// The name on the certificate is always the one from the registration list; the field is only a fallback when the list has no name.
+function certName(){
+  var r = member && ctype && member.roles[ctype], n = r && r.name ? r.name.trim() : "";
+  return n || $("fn").value.trim();
 }
 
 /* ---------- photo editor ---------- */
@@ -239,6 +254,7 @@ $("pf").onchange = function(e){
   };
   fr.readAsDataURL(f);
 };
+$("rp").onclick = function(){ img = null; $("pf").value = ""; $("ed").classList.add("hide"); if(!$("s3").classList.contains("hide")) draw(); };
 function refresh(){ pedit(); if(!$("s3").classList.contains("hide")) draw(); }
 ["zm","ox","oy"].forEach(function(id){ $(id).oninput = function(){ P.z=+$("zm").value; P.x=+$("ox").value; P.y=+$("oy").value; refresh(); }; });
 var drag = null;
@@ -282,7 +298,7 @@ function draw(){
     try { c.letterSpacing = "0px"; } catch(e){}
   }
   txt(c,T.certify,421,L.cert,400,15,400,SF,"center","#000");
-  txt(c,$("fn").value.trim() || "Your Name",421,L.name,520,30,700,SF,"center","#000");
+  txt(c,certName() || "Your Name",421,L.name,520,30,700,SF,"center","#000");
   var ds = $("ds").value.trim(); if (ds) txt(c,ds,421,L.ds,420,12,400,SF,"center","#000");
   c.strokeStyle="#3d3b3a"; c.lineWidth=.75; c.beginPath(); c.moveTo(268,L.rule); c.lineTo(580,L.rule); c.stroke();
   T.lines.forEach(function(t,i){ txt(c,t,421,L.msg[i],560,12.5,400,SF,"center","#000"); });
@@ -300,8 +316,8 @@ function draw(){
 /* ---------- step 2: generate ---------- */
 $("gb").onclick = async function(){
   var m = $("gm"), T = TYPES[ctype];
-  var nmv = $("fn").value.trim(), emv = $("em").value.trim(), phv = $("ph").value.trim();
-  if (nmv.length < 2 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emv)){ m.className="msg er"; m.textContent="Please enter your full name and a valid email ID."; return; }
+  var role0 = member.roles[ctype], nmv = certName(), emv = $("em").value.trim(), phv = $("ph").value.trim();
+  if (nmv.length < 2 || (!role0.canEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emv))){ m.className="msg er"; m.textContent="Please enter your full name and a valid email ID."; return; }
   if (phv && !/^[0-9+()\-\s]{7,20}$/.test(phv)){ m.className="msg er"; m.textContent="Please enter a valid phone number or leave it blank."; return; }
   if (T.photoRequired && !img){ m.className="msg er"; m.textContent="Please add your photo."; return; }
   if (!$("ok").checked){ m.className="msg er"; m.textContent="Please tick the confirmation box to continue."; return; }
@@ -321,7 +337,7 @@ $("gb").onclick = async function(){
 /* ---------- download, email & share ---------- */
 function shareText(){ return TYPES[ctype].share + "\n\n" + COMMON.mentions; }
 function blob(){ return new Promise(function(r){ $("cv").toBlob(r,"image/png"); }); }
-function fname(ext){ return "Sangamam2026-" + TYPES[ctype].label + "-Certificate-" + ($("fn").value.trim().replace(/[^\w]+/g,"-") || "Participant") + "." + (ext||"png"); }
+function fname(ext){ return "Sangamam2026-" + TYPES[ctype].label + "-Certificate-" + (certName().replace(/[^\w]+/g,"-") || "Participant") + "." + (ext||"png"); }
 async function save(){ var b = await blob(), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = fname(); document.body.appendChild(a); a.click(); a.remove(); }
 $("dl").onclick = async function(){ await save(); logEvent("DOWNLOAD"); };
 $("em2").onclick = async function(){
